@@ -4,6 +4,18 @@ import { buildTareaLinks } from './helpers/hateoas.js'
 
 const app = express()
 
+const PORT = process.env.PORT || 3000
+
+app.listen(PORT, async() => {
+  try {
+    await Tarea.sync({ alter: true }) // Sincroniza el modelo con la base de datos
+    console.log(`Servidor escuchando en el puerto http://localhost:${PORT}`)
+    console.log(`base de datos conectada correctamente`)
+  } catch (error) {
+    console.error('Error al conectar con la base de datos:', error) 
+  }
+});   
+
 // 🔥 Middleware obligatorio
 app.use(express.json())
 
@@ -31,9 +43,11 @@ app.get('/tareas', async (req, res) => {
 ========================= */
 app.get('/tareas/:id', async (req, res) => {
   try {
-    const { id } = req.params
 
-    const tarea = await Tarea.findByPk(id)
+    if (isNaN(req.params.id)) {  // Validación básica para asegurar que el ID es un número
+      return res.status(400).json({ error: 'ID inválido, debe ser un número' })
+    } 
+    const tarea = await Tarea.findByPk(req.params.id)
 
     if (!tarea) {
       return res.status(404).json({ error: 'Tarea no encontrada' })
@@ -56,6 +70,10 @@ app.post('/tareas', async (req, res) => {
   try {
     const nuevaTarea = await Tarea.create(req.body)
 
+    if (!nuevaTarea) {
+      return res.status(400).json({ error: 'No se pudo crear la tarea' })
+    } 
+
     res.status(201).json({
       ...nuevaTarea.toJSON(),
       links: buildTareaLinks(nuevaTarea.id)
@@ -71,17 +89,16 @@ app.post('/tareas', async (req, res) => {
 ========================= */
 app.put('/tareas/:id', async (req, res) => {
   try {
-    const { id } = req.params
 
     const [updated] = await Tarea.update(req.body, {
-      where: { id }
+      where: { id: req.params.id }
     })
 
     if (updated === 0) {
       return res.status(404).json({ error: 'Tarea no encontrada' })
     }
 
-    const tareaActualizada = await Tarea.findByPk(id)
+    const tareaActualizada = await Tarea.findByPk(req.params.id)
 
     res.status(200).json({
       mensaje: 'Tarea actualizada correctamente',
@@ -98,10 +115,9 @@ app.put('/tareas/:id', async (req, res) => {
 ========================= */
 app.delete('/tareas/:id', async (req, res) => {
   try {
-    const { id } = req.params
 
     const deleted = await Tarea.destroy({
-      where: { id }
+      where: { id: req.params.id }
     })
 
     if (deleted === 0) {
